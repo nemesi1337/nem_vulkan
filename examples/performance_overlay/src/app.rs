@@ -23,45 +23,19 @@ impl GameOverlayApp {
 
 impl OverlayApp for GameOverlayApp {
     fn input(&mut self, extent: vk::Extent2D) -> InputState {
-        // Apply overlay scale. Pointer coordinates are framebuffer pixels; egui
-        // works in points, so we divide by pixels-per-point.
+        // The input subsystem gates everything on its own active state and builds
+        // the egui events (keyboard + pointer) for us; we just pick the scale and
+        // hand it the framebuffer size for cursor clamping.
         let ppp = self.menu.settings.scale;
-        input::set_screen(extent.width, extent.height);
+        let input = input::handle();
+        input.set_screen(extent.width, extent.height);
 
-        let menu_open = input::menu_visible();
-        let cursor_px = input::cursor_px();
-        let cursor_pt = egui::pos2(cursor_px.0 / ppp, cursor_px.1 / ppp);
-
-        // Keyboard events plus, while the menu is open, mouse pointer events.
-        let mut events = input::take_events();
-        if menu_open {
-            events.push(egui::Event::PointerMoved(cursor_pt));
-            for action in input::take_pointer_actions() {
-                match action {
-                    input::PointerAction::Button(button, pressed) => {
-                        events.push(egui::Event::PointerButton {
-                            pos: cursor_pt,
-                            button,
-                            pressed,
-                            modifiers: egui::Modifiers::default(),
-                        });
-                    }
-                    input::PointerAction::Scroll(dx, dy) => {
-                        events.push(egui::Event::MouseWheel {
-                            unit: egui::MouseWheelUnit::Line,
-                            delta: egui::vec2(dx, dy),
-                            modifiers: egui::Modifiers::default(),
-                        });
-                    }
-                }
-            }
-        }
-
+        let e = input.frame().to_egui(ppp);
         InputState {
-            events,
+            events: e.events,
             pixels_per_point: ppp,
-            focused: menu_open,
-            cursor: menu_open.then_some(cursor_pt),
+            focused: e.active,
+            cursor: e.cursor,
         }
     }
 

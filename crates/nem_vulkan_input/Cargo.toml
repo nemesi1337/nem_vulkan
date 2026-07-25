@@ -1,0 +1,21 @@
+[package]
+name = "nem_vulkan_input"
+edition = "2024"
+authors.workspace = true
+version.workspace = true
+description = "Reusable evdev input subsystem for Vulkan overlays: an overlay-active gate, hotkey bindings, device grabbing, and hotplug/reconnect handling."
+license = "MIT OR Apache-2.0"
+keywords = ["vulkan", "overlay", "input", "evdev", "egui"]
+categories = ["gui", "os::linux-apis"]
+
+[features]
+default = []
+# Provides `InputFrame::to_egui` + `EguiInput` (pulls in `egui`).
+egui = ["dep:egui"]
+
+[dependencies]
+evdev.workspace = true
+libc.workspace = true
+parking_lot.workspace = true
+log.workspace = true
+egui = { workspace = true, optional = true }

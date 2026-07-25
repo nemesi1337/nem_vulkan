@@ -14,6 +14,7 @@ trait or registering command intercepts; the framework does the plumbing.
 | --- | --- |
 | [`nem_vulkan`](crates/nem_vulkan) | The layer framework. Egui-free, no rendering. Defines the `DeviceHook` trait, `export_layer!`, and generic `intercept_command!`. |
 | [`nem_vulkan_egui`](crates/nem_vulkan_egui) | An [egui](https://github.com/emilk/egui) overlay built on the framework. Implements `DeviceHook`; exposes the simpler `OverlayApp` seam + `export_overlay!`. |
+| [`nem_vulkan_input`](crates/nem_vulkan_input) | Reusable evdev input for overlays: an overlay-active gate, hotkey bindings (e.g. Insert), device grabbing, text (US layout) + navigation events, and inotify hotplug/reconnect. Toolkit-neutral by default; optional `egui` feature converts events. |
 | [`nem_vulkan_manifest`](crates/nem_vulkan_manifest) | Zero-dependency build-script helper that generates the Vulkan implicit-layer manifest JSON. |
 | [`examples/performance_overlay`](examples/performance_overlay) | A MangoHud-style FPS/diagnostics overlay — the `cdylib` the loader loads. |
 

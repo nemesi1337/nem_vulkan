@@ -17,6 +17,8 @@ pub struct Settings {
     pub hud_opacity: u8,
     pub show_hud: bool,
     pub show_frametime_graph: bool,
+    /// Free-text field, purely to exercise keyboard text input in the overlay.
+    pub note: String,
 }
 
 impl Default for Settings {
@@ -26,6 +28,7 @@ impl Default for Settings {
             hud_opacity: 150,
             show_hud: true,
             show_frametime_graph: true,
+            note: String::new(),
         }
     }
 }
@@ -198,5 +201,9 @@ impl DiagnosticPanel for SettingsPanel {
         }
         ui.checkbox(&mut settings.show_hud, "Show HUD");
         ui.checkbox(&mut settings.show_frametime_graph, "Frametime graph");
+        ui.horizontal(|ui| {
+            ui.label("Note:");
+            ui.text_edit_singleline(&mut settings.note);
+        });
     }
 }

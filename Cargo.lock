@@ -238,6 +238,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nem_vulkan_input"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "evdev",
+ "libc",
+ "log",
+ "parking_lot",
+]
+
+[[package]]
 name = "nem_vulkan_manifest"
 version = "0.1.0"
 
@@ -339,9 +350,9 @@ version = "0.1.0"
 dependencies = [
  "ash",
  "egui",
- "evdev",
  "log",
  "nem_vulkan_egui",
+ "nem_vulkan_input",
  "nem_vulkan_manifest",
  "once_cell",
  "parking_lot",
