@@ -4,6 +4,7 @@ use ash::vk;
 use std::ffi::{c_char, CStr};
 
 use crate::dispatch;
+use crate::intercept::{self, InterceptLevel};
 use crate::loader_structs::{VkNegotiateLayerInterface, CURRENT_LOADER_LAYER_INTERFACE_VERSION};
 
 /// Transmute a concrete Vulkan function pointer into the type-erased
@@ -27,7 +28,11 @@ fn intercept_instance(name: &[u8]) -> vk::PFN_vkVoidFunction {
     hook!(name, "vkDestroyInstance", crate::instance::destroy_instance, vk::PFN_vkDestroyInstance);
     hook!(name, "vkCreateDevice", crate::device::create_device, vk::PFN_vkCreateDevice);
     // Device-level hooks are also resolvable through GIPA for apps that use it.
-    intercept_device(name)
+    if let Some(f) = intercept_device(name) {
+        return Some(f);
+    }
+    // Consumer-registered instance-level intercepts.
+    intercept::lookup(name, InterceptLevel::Instance)
 }
 
 /// Functions we intercept that are reachable via `vkGetDeviceProcAddr`.
@@ -37,7 +42,8 @@ fn intercept_device(name: &[u8]) -> vk::PFN_vkVoidFunction {
     hook!(name, "vkCreateSwapchainKHR", crate::swapchain::create_swapchain, vk::PFN_vkCreateSwapchainKHR);
     hook!(name, "vkDestroySwapchainKHR", crate::swapchain::destroy_swapchain, vk::PFN_vkDestroySwapchainKHR);
     hook!(name, "vkQueuePresentKHR", crate::present::queue_present, vk::PFN_vkQueuePresentKHR);
-    None
+    // Consumer-registered device-level intercepts.
+    intercept::lookup(name, InterceptLevel::Device)
 }
 
 /// The driver's implementation of `vkNegotiateLoaderLayerInterfaceVersion`.

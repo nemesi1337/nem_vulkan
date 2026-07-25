@@ -1,0 +1,11 @@
+[package]
+name = "nem_vulkan_manifest"
+edition = "2024"
+authors.workspace = true
+version.workspace = true
+description = "Generate Vulkan implicit-layer manifest JSON for nem_vulkan layers (build-script helper)."
+license = "MIT OR Apache-2.0"
+
+# Zero dependencies on purpose: usable as a light `[build-dependencies]` entry
+# without pulling ash/egui into consumers' build graphs.
+[dependencies]

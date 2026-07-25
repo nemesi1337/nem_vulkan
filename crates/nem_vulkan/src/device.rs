@@ -1,17 +1,15 @@
 //! `vkCreateDevice` / `vkDestroyDevice` interception + device layer chaining.
 
 use ash::vk;
-use gpu_allocator::vulkan::{Allocator, AllocatorCreateDesc};
-use parking_lot::Mutex;
 use std::ffi::CStr;
 use std::sync::Arc;
 
 use crate::dispatch::{self, DeviceData};
+use crate::hook::{self, DeviceHook, HookedDevice};
+use crate::info::VulkanInfo;
 use crate::loader_structs::{
     PfnGdpa, PfnGipa, VkLayerDeviceCreateInfo, LOADER_DEVICE_CREATE_INFO, VK_LAYER_LINK_INFO,
 };
-use crate::app::DeviceContext;
-use crate::info::VulkanInfo;
 
 /// Walk the `pNext` chain of a `VkDeviceCreateInfo`, find the loader link info,
 /// extract the next layer's instance/device proc-addr functions, and advance the
@@ -89,9 +87,9 @@ pub unsafe extern "system" fn create_device(
         let pfn_queue_present: Option<vk::PFN_vkQueuePresentKHR> =
             get_dev(c"vkQueuePresentKHR").map(|f| std::mem::transmute(f));
 
-        // Try to set up the overlay: needs a graphics queue that the app created,
-        // swapchain support, and a GPU allocator.
-        let overlay = build_overlay(
+        // Try to build the consumer's hook: needs a graphics queue the app
+        // created and swapchain support (present pointer resolved above).
+        let hook = build_hook(
             &inst.instance,
             &device,
             physical_device,
@@ -99,7 +97,7 @@ pub unsafe extern "system" fn create_device(
             pfn_queue_present.is_some(),
         );
 
-        dispatch::insert_device(Arc::new(DeviceData {
+        dispatch::insert_device(Arc::new(DeviceData::new(dispatch::DeviceRecord {
             handle,
             device,
             physical_device,
@@ -109,22 +107,24 @@ pub unsafe extern "system" fn create_device(
             pfn_destroy_swapchain,
             pfn_get_swapchain_images,
             pfn_queue_present,
-            overlay: Mutex::new(overlay),
-        }));
-        log::info!("gameoverlay layer attached to VkDevice {handle:?}");
+            hook,
+        })));
+        log::info!("nem_vulkan layer attached to VkDevice {handle:?}");
         vk::Result::SUCCESS
     })
 }
 
-/// Build the overlay for a device if it can host one: it must present, expose a
-/// graphics queue the app created, and support a GPU allocator.
-unsafe fn build_overlay(
+/// Build the consumer's [`DeviceHook`] for a device if it can host one: it must
+/// present and expose a graphics queue the app created. The framework does the
+/// generic setup (queue selection, device facts) and hands it to the factory;
+/// the hook builds whatever rendering/allocator state it needs itself.
+unsafe fn build_hook(
     instance: &ash::Instance,
     device: &ash::Device,
     physical_device: vk::PhysicalDevice,
     p_create_info: *const vk::DeviceCreateInfo<'_>,
     has_present: bool,
-) -> Option<Overlay> {
+) -> Option<Box<dyn DeviceHook>> {
     if !has_present {
         return None;
     }
@@ -144,24 +144,9 @@ unsafe fn build_overlay(
         })?;
         let graphics_queue = device.get_device_queue(graphics_family, 0);
 
-        let allocator = match Allocator::new(&AllocatorCreateDesc {
-            instance: instance.clone(),
-            device: device.clone(),
-            physical_device,
-            debug_settings: Default::default(),
-            buffer_device_address: false,
-            allocation_sizes: Default::default(),
-        }) {
-            Ok(a) => a,
-            Err(e) => {
-                log::error!("failed to create GPU allocator: {e}");
-                return None;
-            }
-        };
-
-        // Cache static device facts to hand the app each frame.
+        // Cache static device facts to hand the consumer.
         let props = instance.get_physical_device_properties(physical_device);
-        let vulkan = VulkanInfo {
+        let info = VulkanInfo {
             device_name: CStr::from_ptr(props.device_name.as_ptr())
                 .to_string_lossy()
                 .into_owned(),
@@ -170,17 +155,16 @@ unsafe fn build_overlay(
             device_type: format!("{:?}", props.device_type),
         };
 
-        // Ask the consumer to build its overlay app for this device. If no
-        // factory was registered, this device simply hosts no overlay.
-        let app = crate::app::build_app(&DeviceContext { vulkan: &vulkan })?;
-
-        Some(Overlay::new(
-            Arc::new(std::sync::Mutex::new(allocator)),
+        // Ask the consumer to build its hook for this device. If no factory was
+        // registered (or it opts out), this device simply hosts no hook.
+        hook::build_hook(&HookedDevice {
+            instance,
+            device,
+            physical_device,
             graphics_queue,
             graphics_family,
-            vulkan,
-            app,
-        ))
+            info: &info,
+        })
     }
 }
 
@@ -193,11 +177,11 @@ pub unsafe extern "system" fn destroy_device(
             return;
         }
         if let Some(data) = dispatch::remove_device(device) {
-            // Take the overlay out and drop it (renderer + allocator free GPU
-            // memory via the device) *before* vkDestroyDevice.
-            let overlay = data.overlay.lock().take();
-            if let Some(mut overlay) = overlay {
-                overlay.destroy(&data.device);
+            // Let the hook free its GPU resources (device still alive) *before*
+            // vkDestroyDevice.
+            let hook = data.hook.lock().take();
+            if let Some(mut hook) = hook {
+                hook.destroy(&data.device);
             }
             let alloc = p_allocator.as_ref();
             data.device.destroy_device(alloc);

@@ -6,7 +6,7 @@
 //! mouse or keyboard navigation).
 
 use ash::vk;
-use vulkan_driver_egui::FrameContext;
+use nem_vulkan_egui::FrameContext;
 
 /// User-adjustable overlay settings, edited by the settings panel.
 #[derive(Clone)]

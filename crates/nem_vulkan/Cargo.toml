@@ -3,10 +3,15 @@ name = "nem_vulkan"
 edition = "2024"
 authors.workspace = true
 version.workspace = true
+description = "A framework for building implicit Vulkan layers (driver hooks) on Linux."
+license = "MIT OR Apache-2.0"
+keywords = ["vulkan", "layer", "overlay", "graphics", "hook"]
+categories = ["graphics", "api-bindings"]
 
 [dependencies]
 ash.workspace = true
-gpu-allocator.workspace = true
 parking_lot.workspace = true
 once_cell.workspace = true
 log.workspace = true
+inventory.workspace = true
+nem_vulkan_manifest = { path = "../nem_vulkan_manifest" }

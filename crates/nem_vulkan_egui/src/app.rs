@@ -1,17 +1,16 @@
-//! The consumer-facing seam: the [`OverlayApp`] trait the driver calls once per
-//! present frame, the per-frame [`FrameContext`] it hands over, the [`InputState`]
-//! the app feeds back, and the app-factory registry the driver uses to construct
-//! per-device overlay state.
+//! The consumer-facing seam for the egui overlay: the [`OverlayApp`] trait the
+//! overlay calls once per present frame, the per-frame [`FrameContext`] it hands
+//! over, the [`InputState`] the app feeds back, and the [`DeviceContext`] handed
+//! to the app factory when a device is hooked.
 
 use ash::vk;
-use once_cell::sync::OnceCell;
 
 use crate::fps::FpsSnapshot;
-use crate::info::{SwapchainInfo, VulkanInfo};
+use nem_vulkan::{SwapchainInfo, VulkanInfo};
 
-/// Read-only, per-frame data the driver hands the app inside [`OverlayApp::ui`].
+/// Read-only, per-frame data the overlay hands the app inside [`OverlayApp::ui`].
 pub struct FrameContext<'a> {
-    /// Frame-timing snapshot, tracked by the driver at present time.
+    /// Frame-timing snapshot, tracked by the overlay at present time.
     pub fps: &'a FpsSnapshot,
     /// Static device facts, cached at device creation.
     pub vulkan: &'a VulkanInfo,
@@ -48,7 +47,7 @@ impl Default for InputState {
     }
 }
 
-/// Presentation + input for one hooked device. The driver owns all Vulkan/egui
+/// Presentation + input for one hooked device. The overlay owns all Vulkan/egui
 /// GPU state; the app only supplies input and builds the UI.
 pub trait OverlayApp: Send {
     /// Collect this frame's input. `extent` (framebuffer pixels) lets the app
@@ -64,23 +63,4 @@ pub trait OverlayApp: Send {
 /// whatever device facts it needs.
 pub struct DeviceContext<'a> {
     pub vulkan: &'a VulkanInfo,
-}
-
-type AppFactory = Box<dyn Fn(&DeviceContext) -> Box<dyn OverlayApp> + Send + Sync>;
-static FACTORY: OnceCell<AppFactory> = OnceCell::new();
-
-/// Register the factory that builds the overlay app for each hooked device.
-///
-/// Normally invoked for you by [`export_layer!`](crate::export_layer). Calling it
-/// more than once is a no-op after the first.
-pub fn register_app<F>(f: F)
-where
-    F: Fn(&DeviceContext) -> Box<dyn OverlayApp> + Send + Sync + 'static,
-{
-    let _ = FACTORY.set(Box::new(f));
-}
-
-/// Build the app for a freshly hooked device, if a factory has been registered.
-pub(crate) fn build_app(dev: &DeviceContext) -> Option<Box<dyn OverlayApp>> {
-    FACTORY.get().map(|f| f(dev))
 }

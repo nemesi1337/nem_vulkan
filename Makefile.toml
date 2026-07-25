@@ -1,0 +1,171 @@
+# cargo-make task runner for nem_vulkan.
+#   install runner:  cargo install cargo-make
+#   list tasks:      cargo make --list-all-steps
+#   run a task:      cargo make <task>   (e.g. `cargo make vkcube`)
+
+[config]
+# Run each task once at the workspace root, not once per member.
+default_to_workspace = false
+# Only expose the tasks defined below (skip cargo-make's large built-in set).
+skip_core_tasks = true
+
+[env]
+# Facts about the example layer, referenced by the install/run tasks.
+LAYER_NAME = "VK_LAYER_NEM_performance_overlay"
+MANIFEST_FILE = "VK_LAYER_NEM_performance_overlay.json"
+ENABLE_VAR = "ENABLE_NEM_OVERLAY"
+# Where the Vulkan loader looks for user implicit-layer manifests.
+IMPLICIT_LAYER_DIR = "${HOME}/.local/share/vulkan/implicit_layer.d"
+
+# ---------------------------------------------------------------------------
+# Default
+# ---------------------------------------------------------------------------
+
+[tasks.default]
+description = "Build the whole workspace (debug)."
+alias = "build"
+
+# ---------------------------------------------------------------------------
+# Formatting / linting / tests / docs
+# ---------------------------------------------------------------------------
+
+[tasks.fmt]
+description = "Format all crates."
+command = "cargo"
+args = ["fmt", "--all"]
+
+[tasks.fmt-check]
+description = "Check formatting without writing (CI)."
+command = "cargo"
+args = ["fmt", "--all", "--check"]
+
+[tasks.check]
+description = "Type-check the workspace."
+command = "cargo"
+args = ["check", "--workspace", "--all-targets"]
+
+[tasks.clippy]
+description = "Lint the workspace, denying warnings."
+command = "cargo"
+args = ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+
+[tasks.test]
+description = "Run the workspace test suite."
+command = "cargo"
+args = ["test", "--workspace"]
+
+[tasks.doc]
+description = "Build public docs, denying broken/private intra-doc links."
+command = "cargo"
+args = ["doc", "--no-deps", "-p", "nem_vulkan", "-p", "nem_vulkan_manifest", "-p", "nem_vulkan_egui"]
+[tasks.doc.env]
+RUSTDOCFLAGS = "-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links"
+
+# ---------------------------------------------------------------------------
+# Build (the example build.rs also emits the layer manifest JSON)
+# ---------------------------------------------------------------------------
+
+[tasks.build]
+description = "Build the workspace (debug). Produces the .so + layer manifest."
+command = "cargo"
+args = ["build", "--workspace"]
+
+[tasks.build-release]
+description = "Build the workspace (release)."
+command = "cargo"
+args = ["build", "--workspace", "--release"]
+
+[tasks.manifest]
+description = "Build, then print the generated implicit-layer manifest."
+dependencies = ["build"]
+script = '''
+set -e
+MANIFEST="target/debug/${MANIFEST_FILE}"
+echo "== ${MANIFEST} =="
+cat "${MANIFEST}"
+'''
+
+# ---------------------------------------------------------------------------
+# Install / uninstall the implicit-layer manifest for the Vulkan loader
+# ---------------------------------------------------------------------------
+
+[tasks.install]
+description = "Build (debug) and install the layer manifest for the loader."
+dependencies = ["build"]
+script = '''
+set -e
+mkdir -p "${IMPLICIT_LAYER_DIR}"
+cp "target/debug/${MANIFEST_FILE}" "${IMPLICIT_LAYER_DIR}/"
+echo "installed ${IMPLICIT_LAYER_DIR}/${MANIFEST_FILE}"
+echo "the manifest points at the debug .so; keep target/debug in place, or use install-release."
+echo "activate with: ${ENABLE_VAR}=1 <vulkan-app>"
+'''
+
+# Kept for the name used in the initial stub.
+[tasks.install_performance_overlay]
+description = "Alias of `install`."
+alias = "install"
+
+[tasks.install-release]
+description = "Build (release) and install the layer manifest for the loader."
+dependencies = ["build-release"]
+script = '''
+set -e
+mkdir -p "${IMPLICIT_LAYER_DIR}"
+cp "target/release/${MANIFEST_FILE}" "${IMPLICIT_LAYER_DIR}/"
+echo "installed ${IMPLICIT_LAYER_DIR}/${MANIFEST_FILE} (release)"
+echo "activate with: ${ENABLE_VAR}=1 <vulkan-app>"
+'''
+
+[tasks.uninstall]
+description = "Remove the installed layer manifest."
+script = '''
+set -e
+rm -f "${IMPLICIT_LAYER_DIR}/${MANIFEST_FILE}"
+echo "removed ${IMPLICIT_LAYER_DIR}/${MANIFEST_FILE}"
+'''
+
+# ---------------------------------------------------------------------------
+# Run the layer against a Vulkan app (no install; uses the build dir directly)
+# ---------------------------------------------------------------------------
+
+[tasks.vkcube]
+description = "Run vkcube with the overlay active (debug build)."
+dependencies = ["build"]
+command = "vkcube"
+[tasks.vkcube.env]
+VK_ADD_IMPLICIT_LAYER_PATH = "${CARGO_MAKE_WORKING_DIRECTORY}/target/debug"
+ENABLE_NEM_OVERLAY = "1"
+GAMEOVERLAY_LOG = "info"
+
+[tasks.vkcube-release]
+description = "Run vkcube with the overlay active (release build)."
+dependencies = ["build-release"]
+command = "vkcube"
+[tasks.vkcube-release.env]
+VK_ADD_IMPLICIT_LAYER_PATH = "${CARGO_MAKE_WORKING_DIRECTORY}/target/release"
+ENABLE_NEM_OVERLAY = "1"
+GAMEOVERLAY_LOG = "info"
+
+[tasks.vulkaninfo]
+description = "Headless loader smoke test: confirm the layer is discovered/loaded."
+dependencies = ["build"]
+command = "vulkaninfo"
+args = ["--summary"]
+[tasks.vulkaninfo.env]
+VK_ADD_IMPLICIT_LAYER_PATH = "${CARGO_MAKE_WORKING_DIRECTORY}/target/debug"
+ENABLE_NEM_OVERLAY = "1"
+VK_LOADER_DEBUG = "layer"
+
+# ---------------------------------------------------------------------------
+# Aggregate flows
+# ---------------------------------------------------------------------------
+
+[tasks.ci]
+description = "Full CI gate: format check, clippy, tests, docs, build."
+dependencies = ["fmt-check", "clippy", "test", "doc", "build"]
+
+[tasks.clean]
+description = "Remove build artifacts."
+command = "cargo"
+args = ["clean"]

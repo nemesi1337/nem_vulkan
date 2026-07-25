@@ -1,8 +1,8 @@
-//! Per-frame driver data handed to the consumer's [`OverlayApp`](crate::OverlayApp).
+//! Plain data the framework queries and hands to a [`DeviceHook`](crate::DeviceHook).
 //!
-//! These describe the hooked device and the swapchain currently being presented.
-//! They are data (queried by the driver), not presentation, so they live here
-//! rather than in any consumer UI module.
+//! These describe the hooked device and a presented swapchain. They are data
+//! (queried by the framework), not presentation, so they live in the core crate
+//! rather than in any consumer.
 
 use ash::vk;
 

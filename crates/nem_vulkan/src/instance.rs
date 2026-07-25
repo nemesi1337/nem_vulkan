@@ -58,12 +58,8 @@ pub unsafe extern "system" fn create_instance(
             get_instance_proc_addr: next_gipa,
         };
         let instance = ash::Instance::load(&static_fn, handle);
-        dispatch::insert_instance(Arc::new(InstanceData {
-            handle,
-            instance,
-            next_gipa,
-        }));
-        log::info!("gameoverlay layer attached to VkInstance {handle:?}");
+        dispatch::insert_instance(Arc::new(InstanceData::new(handle, instance, next_gipa)));
+        log::info!("nem_vulkan layer attached to VkInstance {handle:?}");
         vk::Result::SUCCESS
     })
 }

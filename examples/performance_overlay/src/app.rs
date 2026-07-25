@@ -2,7 +2,7 @@
 //! global evdev input state into egui events and builds the HUD/menu UI.
 
 use ash::vk;
-use vulkan_driver_egui::{FrameContext, InputState, OverlayApp};
+use nem_vulkan_egui::{FrameContext, InputState, OverlayApp};
 
 use crate::input;
 use crate::menu::MenuState;

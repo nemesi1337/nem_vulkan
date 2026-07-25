@@ -3,12 +3,17 @@ name = "nem_vulkan_egui"
 edition = "2024"
 authors.workspace = true
 version.workspace = true
+description = "An egui overlay for the nem_vulkan implicit Vulkan-layer framework."
+license = "MIT OR Apache-2.0"
+keywords = ["vulkan", "layer", "overlay", "egui", "hud"]
+categories = ["graphics"]
 
 [lib]
-# rlib only. This crate defines the implicit-layer + egui "driver" machinery; the
+# rlib only. This crate implements the egui overlay on top of `nem_vulkan`; the
 # consumer crate produces the cdylib (.so) that the Vulkan loader discovers.
 
 [dependencies]
+nem_vulkan = { path = "../nem_vulkan" }
 ash.workspace = true
 egui.workspace = true
 egui-ash-renderer.workspace = true

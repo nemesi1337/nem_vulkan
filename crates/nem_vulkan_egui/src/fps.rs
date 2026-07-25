@@ -1,4 +1,4 @@
-//! Frame timing / FPS tracking, driven by `vkQueuePresentKHR` timestamps.
+//! Frame timing / FPS tracking, ticked once per present by the overlay hook.
 
 use std::collections::VecDeque;
 use std::time::Instant;

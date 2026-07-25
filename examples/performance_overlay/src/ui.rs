@@ -2,7 +2,7 @@
 //! diagnostics menu (rendered from the registered [`DiagnosticPanel`]s).
 
 use crate::menu::MenuState;
-use vulkan_driver_egui::FrameContext;
+use nem_vulkan_egui::FrameContext;
 
 /// Build the overlay UI for one frame.
 pub fn build(
