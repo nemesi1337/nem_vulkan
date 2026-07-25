@@ -1,0 +1,12 @@
+[package]
+name = "nem_vulkan"
+edition = "2024"
+authors.workspace = true
+version.workspace = true
+
+[dependencies]
+ash.workspace = true
+gpu-allocator.workspace = true
+parking_lot.workspace = true
+once_cell.workspace = true
+log.workspace = true

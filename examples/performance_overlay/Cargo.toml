@@ -1,0 +1,17 @@
+[package]
+name = "performance_overlay"
+edition = "2024"
+authors.workspace = true
+version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vulkan_driver_egui = { path = "../../crates/nem_vulkan_egui" }
+ash.workspace = true
+egui.workspace = true
+evdev.workspace = true
+parking_lot.workspace = true
+once_cell.workspace = true
+log.workspace = true
